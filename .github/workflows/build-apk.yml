@@ -104,16 +104,16 @@ jobs:
       - name: Publish APK to GitHub Release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0
-          name: Shree Kamdhenu Smart Control v1.3.0
+          tag_name: v1.4.0
+          name: Shree Kamdhenu Smart Control v1.4.0
           body: |
-            Installable Android APK for Shree Kamdhenu Smart Control (Tasmota + Flespi MQTT).
-            - Full standalone APK (not a Chrome shortcut)
+            Installable Android APK for Shree Kamdhenu Smart Control v1.4.0.
+            - Side-by-side compact 2-column switch grid on mobile (no scrolling for Switch 1 & 2!)
+            - Fixed false "Wrong token" error caused by network connack timeouts + auto-resume on unlock
+            - 1-Tap Share Setup Link, Code & real QR Code (optional restricted token include)
             - Hardware Timers (Timer1–Timer16), IST sync
             - Remote Wi-Fi Scan & SSId1/SSId2 update
-            - Hidden Delete option (inside Edit -> Advanced / Danger Zone)
-            - Auto Diagnostics & Self-Repair (Settings)
-            - Multi-user safe (unique Client ID per phone)
+            - Hidden Delete option + Auto Diagnostics & Self-Repair
           files: Shree-Kamdhenu-Smart-Control.apk
           draft: false
           prerelease: false

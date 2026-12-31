@@ -1,7 +1,7 @@
 /* Shree Kamdhenu Smart Control — Versioned Service Worker */
 'use strict';
 
-var APP_VERSION = '1.3.0';
+var APP_VERSION = '1.4.0';
 var CACHE_VERSION = 'kamdhenu-v' + APP_VERSION;
 
 var APP_SHELL_FILES = [
@@ -21,7 +21,10 @@ var STATIC_ASSETS = [
   './icons/apple-touch-icon.png',
 ];
 
-var PINNED_CDN = ['https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js'];
+var PINNED_CDN = [
+  'https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js',
+  'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(

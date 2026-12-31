@@ -461,16 +461,167 @@ button:disabled {
   transform: scale(0.96);
 }
 
-/* ── Device Grid (Home) ──────────────────────────────────────────────────── */
+/* ── Device Grid (Home) — Side-by-Side 2-Column on Mobile When 2+ Devices ── */
 .device-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 14px;
 }
 
-@media (min-width: 620px) {
+.device-grid.has-multiple {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 680px) {
   .device-grid.has-multiple {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Compact luxury tile styling when 2+ switches sit side-by-side */
+.device-grid.has-multiple .device-card {
+  border-radius: 22px;
+  padding: 13px 11px 11px;
+  gap: 10px;
+}
+
+.device-grid.has-multiple .device-card-header {
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.device-grid.has-multiple .device-name {
+  font-size: 0.96rem;
+  line-height: 1.2;
+}
+
+.device-grid.has-multiple .protected-badge {
+  font-size: 0.6rem;
+  padding: 1px 6px;
+}
+
+.device-grid.has-multiple .device-topic {
+  font-size: 0.64rem;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-grid.has-multiple .lwt-badge {
+  padding: 4px 6px;
+  font-size: 0;
+  gap: 0;
+  border-radius: 999px;
+}
+
+.device-grid.has-multiple .lwt-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.device-grid.has-multiple .power-stage {
+  padding: 4px 0 2px;
+  gap: 9px;
+}
+
+.device-grid.has-multiple .power-ring-wrap {
+  width: 112px;
+  height: 112px;
+}
+
+.device-grid.has-multiple .power-btn {
+  width: 92px;
+  height: 92px;
+  border-width: 2.5px;
+  gap: 3px;
+}
+
+.device-grid.has-multiple .power-svg {
+  width: 31px;
+  height: 31px;
+}
+
+.device-grid.has-multiple .power-btn-spinner {
+  width: 28px;
+  height: 28px;
+}
+
+.device-grid.has-multiple .power-btn-state {
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+}
+
+.device-grid.has-multiple .power-status-text {
+  font-size: 0.88rem;
+}
+
+.device-grid.has-multiple .power-hint {
+  font-size: 0.69rem;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+.device-grid.has-multiple .card-error {
+  padding: 7px 9px;
+  font-size: 0.69rem;
+}
+
+.device-grid.has-multiple .device-card-footer {
+  padding-top: 9px;
+  gap: 6px;
+}
+
+.device-grid.has-multiple .updated-text {
+  font-size: 0.62rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.device-grid.has-multiple .icon-btn {
+  min-height: 30px;
+  width: 30px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.device-grid.has-multiple .icon-btn span {
+  display: none;
+}
+
+@media (min-width: 560px) {
+  .device-grid.has-multiple .device-card {
+    padding: 18px 18px 14px;
+    gap: 14px;
+  }
+  .device-grid.has-multiple .lwt-badge {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+    gap: 6px;
+  }
+  .device-grid.has-multiple .device-name {
+    font-size: 1.12rem;
+  }
+  .device-grid.has-multiple .power-ring-wrap {
+    width: 144px;
+    height: 144px;
+  }
+  .device-grid.has-multiple .power-btn {
+    width: 120px;
+    height: 120px;
+  }
+  .device-grid.has-multiple .power-svg {
+    width: 40px;
+    height: 40px;
+  }
+  .device-grid.has-multiple .icon-btn {
+    width: auto;
+    padding: 0 10px;
+  }
+  .device-grid.has-multiple .icon-btn span {
+    display: inline;
   }
 }
 
@@ -1943,4 +2094,55 @@ button:disabled {
 .diag-pill[data-state='warn'] {
   background: var(--status-err-soft);
   color: var(--status-err);
+}
+
+/* ── v1.4.0: Share Setup Link & QR Code ──────────────────────────────────── */
+.qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--border-gold);
+}
+
+.qr-frame {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px -8px rgba(11, 37, 29, 0.28);
+  line-height: 0;
+}
+
+.qr-frame svg,
+.qr-frame img {
+  width: 184px;
+  height: 184px;
+  display: block;
+}
+
+.share-code-preview {
+  width: 100%;
+  margin: 0;
+  padding: 10px 11px;
+  max-height: 76px;
+  overflow-y: auto;
+  border-radius: var(--radius-sm);
+  background: var(--forest-900);
+  color: var(--cream-100);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border: 1px solid rgba(216, 174, 93, 0.3);
+}
+
+.divider-line {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
 }

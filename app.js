@@ -12,7 +12,8 @@
   'use strict';
 
   var BROKER_URL = 'wss://mqtt.flespi.io:443';
-  var APP_VERSION = '1.3.0';
+  var PUBLIC_APP_URL = 'https://shreekamdhenuchakrod-cloud.github.io/shree-kamdhenu-smart-control/';
+  var APP_VERSION = '1.4.0';
   var COMMAND_TIMEOUT_MS = 5000;
   var WIFI_SCAN_TIMEOUT_MS = 18000;
   var VALID_CHANNELS = ['POWER', 'POWER1', 'POWER2', 'POWER3', 'POWER4'];
@@ -65,6 +66,8 @@
     timerPollTimers: [],
     runtimeErrorCount: 0,
     lastDiagResults: [],
+    lastShareLink: '',
+    lastShareCode: '',
   };
 
   // ── Translation helper ──────────────────────────────────────────────────
@@ -459,16 +462,25 @@
       clearAllPending(t('errConnLost'));
       var msg = (err && err.message ? String(err.message) : '').toLowerCase();
       var code = err && typeof err.code === 'number' ? err.code : null;
+      // Ignore transient network/connack timeouts — NEVER report them as "Wrong token"!
+      var isTimeoutOrNetwork =
+        msg.indexOf('timeout') !== -1 ||
+        msg.indexOf('keepalive') !== -1 ||
+        msg.indexOf('websocket') !== -1 ||
+        msg.indexOf('network') !== -1 ||
+        msg.indexOf('econn') !== -1;
+      // Strictly match real MQTT authentication rejection (return codes 4 & 5)
+      var isRealAuthReject =
+        !isTimeoutOrNetwork &&
+        (msg.indexOf('not authorized') !== -1 ||
+          msg.indexOf('bad username') !== -1 ||
+          msg.indexOf('bad user name') !== -1 ||
+          code === 4 ||
+          code === 5);
       // Do NOT log err details containing credentials
-      if (
-        code === 4 ||
-        code === 5 ||
-        msg.indexOf('not authorized') !== -1 ||
-        msg.indexOf('bad username') !== -1 ||
-        msg.indexOf('connack') !== -1
-      ) {
+      if (isRealAuthReject) {
         authFailed = true;
-        // Stop endless reconnect loop with a rejected token
+        // Stop endless reconnect loop only when broker explicitly rejected token
         try {
           client.end(true);
         } catch (_) {
@@ -479,6 +491,8 @@
         setConnectionStatus('auth_error');
       } else if (!navigator.onLine) {
         setConnectionStatus('no_internet');
+      } else {
+        setConnectionStatus('reconnecting');
       }
     });
 
@@ -1784,25 +1798,212 @@
     box.textContent = buildSetupCommand(input.value);
   }
 
-  function copySetupCommand() {
-    var box = document.getElementById('setupCommandBox');
-    if (!box) return;
-    var cmd = box.textContent;
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(cmd).then(
-        function () {
-          showToast(t('setupGuideCopied'));
-        },
-        function () {
-          fallbackCopyText(cmd);
-        }
-      );
+  // ── Share Setup Link, Code & QR (UTF-8 safe base64url) ──────────────────
+  function toBase64Url(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function fromBase64Url(b64u) {
+    var b64 = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
+  function buildSetupShareData() {
+    var includeToken = Boolean(document.getElementById('shareIncludeTokenInput').checked);
+    var payload = {
+      v: 1,
+      d: state.devices.map(function (dev) {
+        return {
+          n: dev.name,
+          t: dev.topic,
+          c: normalizeChannel(dev.channel),
+          k: dev.confirmBeforeSwitch ? 1 : 0,
+        };
+      }),
+    };
+    if (includeToken && state.token) {
+      payload.tk = state.token;
+    }
+    var encoded = toBase64Url(JSON.stringify(payload));
+    var code = 'SKSC1:' + encoded;
+    var link = PUBLIC_APP_URL + '#setup=' + encoded;
+    return { code: code, link: link, encoded: encoded, hasToken: Boolean(payload.tk) };
+  }
+
+  function generateAndRenderShare() {
+    var data = buildSetupShareData();
+    state.lastShareCode = data.code;
+    state.lastShareLink = data.link;
+
+    var wrap = document.getElementById('shareOutputWrap');
+    var frame = document.getElementById('shareQrFrame');
+    var preview = document.getElementById('shareCodePreview');
+    wrap.hidden = false;
+    preview.textContent = data.link;
+
+    frame.innerHTML = '';
+    if (typeof window.qrcode === 'function') {
+      try {
+        var qr = window.qrcode(0, 'M');
+        qr.addData(data.link);
+        qr.make();
+        frame.innerHTML = qr.createSvgTag(4, 2);
+      } catch (_) {
+        frame.textContent = 'QR unavailable — use Copy Link / Copy Code';
+      }
     } else {
-      fallbackCopyText(cmd);
+      frame.textContent = 'QR unavailable offline — use Copy Link / Copy Code';
     }
   }
 
-  function fallbackCopyText(text) {
+  function extractEncodedSetup(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    var hashIdx = s.indexOf('#setup=');
+    if (hashIdx !== -1) {
+      return s.slice(hashIdx + 7).split('&')[0].trim();
+    }
+    if (s.indexOf('SKSC1:') === 0) {
+      return s.slice(6).trim();
+    }
+    return s;
+  }
+
+  function parseAndPromptSetupImport(rawInput) {
+    var encoded = extractEncodedSetup(rawInput);
+    if (!encoded) {
+      showToast(t('toastSetupCodeInvalid'));
+      return false;
+    }
+    var parsed;
+    try {
+      parsed = JSON.parse(fromBase64Url(encoded));
+    } catch (_) {
+      showToast(t('toastSetupCodeInvalid'));
+      return false;
+    }
+
+    var rawDevices = parsed && Array.isArray(parsed.d) ? parsed.d : parsed && Array.isArray(parsed.devices) ? parsed.devices : null;
+    if (!rawDevices) {
+      showToast(t('toastSetupCodeInvalid'));
+      return false;
+    }
+
+    var validDevices = [];
+    var seen = new Set();
+    rawDevices.forEach(function (item, idx) {
+      if (!item || typeof item !== 'object') return;
+      var name = String(item.n !== undefined ? item.n : item.name || '').trim().slice(0, 40);
+      var topic = String(item.t !== undefined ? item.t : item.topic || '').trim().slice(0, 64);
+      var channel = normalizeChannel(item.c !== undefined ? item.c : item.channel);
+      var confirmFlag = Boolean(item.k !== undefined ? item.k : item.confirmBeforeSwitch);
+      if (!name || !topic || /[\/+#\s]/.test(topic) || seen.has(topic.toLowerCase())) return;
+      seen.add(topic.toLowerCase());
+      validDevices.push({
+        id: 'dev-' + Date.now() + '-' + idx + '-' + Math.random().toString(16).slice(2, 5),
+        name: name,
+        topic: topic,
+        channel: channel,
+        confirmBeforeSwitch: confirmFlag,
+      });
+    });
+
+    var incomingToken = parsed.tk && typeof parsed.tk === 'string' ? parsed.tk.trim() : '';
+    if (validDevices.length === 0 && !incomingToken) {
+      showToast(t('toastSetupCodeInvalid'));
+      return false;
+    }
+
+    openConfirmModal({
+      title: t('setupImportConfirmTitle', {
+        count: validDevices.length,
+        withToken: incomingToken ? t('setupImportWithTokenTag') : '',
+      }),
+      desc: t('setupImportConfirmDesc'),
+      okLabel: t('btnConfirmLoadSetup'),
+      danger: false,
+      onConfirm: function () {
+        if (validDevices.length > 0) {
+          state.devices = validDevices;
+          saveDevices();
+          state.runtime = {};
+          state.devices.forEach(ensureRuntime);
+          state.selectedTimerDeviceId = state.devices[0].id;
+          state.selectedWifiDeviceId = state.devices[0].id;
+        }
+        if (incomingToken) {
+          state.token = incomingToken;
+          writeStorage(STORAGE_KEYS.token, incomingToken);
+          var tokenInput = document.getElementById('flespiTokenInput');
+          if (tokenInput) {
+            tokenInput.value = incomingToken;
+            tokenInput.type = 'password';
+          }
+        }
+        var codeInput = document.getElementById('importSetupCodeInput');
+        if (codeInput) codeInput.value = '';
+        renderDeviceSelectors();
+        renderSavedDevices();
+        renderSettingsInfo();
+        switchScreen('home');
+        if (state.token) {
+          connectBroker();
+        } else {
+          renderHome();
+        }
+        showToast(t('toastSetupLoaded', { count: validDevices.length }));
+      },
+    });
+    return true;
+  }
+
+  function checkUrlSetupHash() {
+    var hash = window.location.hash || '';
+    if (hash.indexOf('#setup=') !== 0) return;
+    var raw = hash;
+    // Immediately clean setup payload from URL bar so token/code never lingers in history
+    if (window.history && typeof window.history.replaceState === 'function') {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (_) {}
+    }
+    parseAndPromptSetupImport(raw);
+  }
+
+  function copyString(text, successMsgKey) {
+    if (!text) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(
+        function () {
+          showToast(t(successMsgKey));
+        },
+        function () {
+          fallbackCopyText(text, successMsgKey);
+        }
+      );
+    } else {
+      fallbackCopyText(text, successMsgKey);
+    }
+  }
+
+  function copySetupCommand() {
+    var box = document.getElementById('setupCommandBox');
+    if (!box) return;
+    copyString(box.textContent, 'setupGuideCopied');
+  }
+
+  function fallbackCopyText(text, successMsgKey) {
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -1812,7 +2013,7 @@
     ta.select();
     try {
       document.execCommand('copy');
-      showToast(t('setupGuideCopied'));
+      showToast(t(successMsgKey || 'setupGuideCopied'));
     } catch (_) {
       // Ignore copy failure
     }
@@ -2580,6 +2781,25 @@
     });
     document.getElementById('wifiConfigForm').addEventListener('submit', handleWifiConfigSubmit);
 
+    // Share Setup Link, Code & QR
+    document.getElementById('shareIncludeTokenInput').addEventListener('change', function (e) {
+      document.getElementById('shareTokenWarnBox').hidden = !e.target.checked;
+      // Regenerate automatically if share output is already open
+      if (!document.getElementById('shareOutputWrap').hidden) {
+        generateAndRenderShare();
+      }
+    });
+    document.getElementById('generateShareBtn').addEventListener('click', generateAndRenderShare);
+    document.getElementById('copyShareLinkBtn').addEventListener('click', function () {
+      copyString(state.lastShareLink, 'toastShareLinkCopied');
+    });
+    document.getElementById('copyShareCodeBtn').addEventListener('click', function () {
+      copyString(state.lastShareCode, 'toastShareCodeCopied');
+    });
+    document.getElementById('loadSetupCodeBtn').addEventListener('click', function () {
+      parseAndPromptSetupImport(document.getElementById('importSetupCodeInput').value);
+    });
+
     // Export / Import backup
     document.getElementById('exportDevicesBtn').addEventListener('click', exportDevices);
     var importInput = document.getElementById('importDevicesInput');
@@ -2775,7 +2995,22 @@
     window.addEventListener('unhandledrejection', function () {
       state.runtimeErrorCount += 1;
     });
+    // Auto-resume connection cleanly when returning to app from phone lock/background
+    document.addEventListener('visibilitychange', function () {
+      if (
+        document.visibilityState === 'visible' &&
+        state.token &&
+        navigator.onLine &&
+        state.connectionStatus !== 'connected' &&
+        state.connectionStatus !== 'connecting' &&
+        state.connectionStatus !== 'auth_error'
+      ) {
+        connectBroker();
+      }
+    });
+
     runAutoDiagnostics(false);
+    checkUrlSetupHash();
   }
 
   if (document.readyState === 'loading') {

@@ -671,6 +671,72 @@
             </div>
           </div>
 
+          <!-- Share Setup (Link, Code & QR Code) -->
+          <div class="panel-card gold-accent">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="sectionShareSetup">Share Setup (Link &amp; QR)</h3>
+            </div>
+            <p class="field-help" style="margin-top: -6px; margin-bottom: 12px" data-i18n="shareSetupDesc">
+              Send all your relays (and optionally a restricted token) to another phone in one tap.
+            </p>
+
+            <label class="toggle-row" for="shareIncludeTokenInput">
+              <span class="toggle-copy">
+                <strong data-i18n="shareIncludeTokenLabel">Include Flespi token</strong>
+                <span data-i18n="shareIncludeTokenHelper">
+                  Only share with trusted phones. Prefer a restricted Flespi sub-token.
+                </span>
+              </span>
+              <input id="shareIncludeTokenInput" class="switch-input" type="checkbox" />
+            </label>
+
+            <div id="shareTokenWarnBox" class="warn-callout" hidden data-i18n="shareTokenWarn">
+              Security Warning: Anyone with this link, code, or QR can control your relays. Share privately on WhatsApp only — never post publicly!
+            </div>
+
+            <div class="btn-row">
+              <button type="button" id="generateShareBtn" class="btn btn-primary" data-i18n="btnGenerateShare">
+                Generate Link &amp; QR
+              </button>
+            </div>
+
+            <div id="shareOutputWrap" class="qr-wrap" hidden>
+              <div id="shareQrFrame" class="qr-frame" aria-label="Setup QR code"></div>
+              <pre id="shareCodePreview" class="share-code-preview"></pre>
+              <div class="btn-row" style="width: 100%">
+                <button type="button" id="copyShareLinkBtn" class="btn btn-primary" style="flex: 1" data-i18n="btnCopyShareLink">
+                  Copy Link
+                </button>
+                <button type="button" id="copyShareCodeBtn" class="btn btn-secondary" style="flex: 1" data-i18n="btnCopyShareCode">
+                  Copy Code
+                </button>
+              </div>
+            </div>
+
+            <hr class="divider-line" />
+
+            <div class="field" style="margin-bottom: 10px">
+              <label class="field-label" for="importSetupCodeInput" data-i18n="importCodeLabel">
+                Load Setup Code / Link
+              </label>
+              <input
+                id="importSetupCodeInput"
+                class="text-input mono"
+                type="text"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                data-i18n-placeholder="importCodePlaceholder"
+                placeholder="Paste SKSC1:... code or share link"
+              />
+            </div>
+            <div class="btn-row">
+              <button type="button" id="loadSetupCodeBtn" class="btn btn-secondary" style="width: 100%" data-i18n="btnLoadSetupCode">
+                Load Setup
+              </button>
+            </div>
+          </div>
+
           <!-- Device Backup (Export / Import without token) -->
           <div class="panel-card">
             <div class="panel-title-row">
@@ -731,7 +797,7 @@
             </div>
             <div class="info-row">
               <span class="info-key" data-i18n="appVersionLabel">App Version</span>
-              <span id="settingsVersionVal" class="info-val">v1.3.0</span>
+              <span id="settingsVersionVal" class="info-val">v1.4.0</span>
             </div>
           </div>
 
@@ -822,8 +888,9 @@
     <!-- Toast Notification -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <!-- Pinned mqtt.js (browser UMD build, no build step) -->
+    <!-- Pinned mqtt.js & QR generator (browser UMD builds, no build step) -->
     <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
     <script src="./i18n.js" defer></script>
     <script src="./app.js" defer></script>
   </body>
