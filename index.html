@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover"
+    />
+    <title>Shree Kamdhenu Smart Control</title>
+    <meta
+      name="description"
+      content="Control your Tasmota relay securely from anywhere over Flespi MQTT."
+    />
+
+    <!-- PWA & Mobile Meta -->
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#0b251d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kamdhenu" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+    <!-- Fonts (graceful system fallback when offline) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Brand Header -->
+      <header class="app-header">
+        <div class="header-inner">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9.5" stroke="#d8ae5d" stroke-opacity="0.45" stroke-width="1.2" />
+                <path
+                  d="M8.1 9.2A5.5 5.5 0 1 0 15.9 9.2"
+                  stroke="#ead092"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <line
+                  x1="12"
+                  y1="5.2"
+                  x2="12"
+                  y2="11.5"
+                  stroke="#f8f4ea"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <circle cx="12" cy="2.6" r="1.1" fill="#e6c273" />
+              </svg>
+            </div>
+            <div class="brand-text">
+              <h1 class="brand-title" data-i18n="brandTitle">Shree Kamdhenu</h1>
+              <p class="brand-subtitle" data-i18n="brandSubtitle">Smart Control</p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button
+              type="button"
+              id="langToggleBtn"
+              class="lang-chip"
+              aria-label="Switch language between English and Hindi"
+            >
+              हिं
+            </button>
+            <button
+              type="button"
+              id="headerConnPill"
+              class="conn-pill"
+              data-status="no_token"
+              aria-label="Connection status"
+            >
+              <span class="conn-dot" aria-hidden="true"></span>
+              <span id="headerConnLabel" class="conn-label">Add token</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Views -->
+      <main class="main-content">
+        <!-- HOME SCREEN -->
+        <section id="screen-home" class="screen is-active" aria-label="Home">
+          <div id="updateBannerMount"></div>
+          <div id="homeBannerMount"></div>
+          <div id="deviceGrid" class="device-grid"></div>
+        </section>
+
+        <!-- TIMERS SCREEN (Tasmota Hardware Timers 1–16) -->
+        <section id="screen-timers" class="screen" aria-label="Timers">
+          <h2 class="screen-heading" data-i18n="timersTitle">Auto Timers</h2>
+          <p class="screen-subheading" data-i18n="timersSubtitle">
+            Hardware schedules run directly inside your ESP-01 even when your phone is off.
+          </p>
+
+          <div class="panel-card gold-accent">
+            <div class="field">
+              <label class="field-label" for="timerDeviceSelect" data-i18n="selectDeviceLabel">
+                Select Device
+              </label>
+              <select id="timerDeviceSelect" class="select-input"></select>
+            </div>
+
+            <div class="status-grid">
+              <div class="mini-stat">
+                <span class="mini-stat-label" data-i18n="deviceClockLabel">Device Clock</span>
+                <span id="timerDeviceClockVal" class="mini-stat-value">—</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" data-i18n="statusLabel">Status</span>
+                <span id="timerDeviceStatusVal" class="mini-stat-value">—</span>
+              </div>
+            </div>
+
+            <label class="toggle-row" for="timersMasterToggle" style="margin-bottom: 12px">
+              <span class="toggle-copy">
+                <strong data-i18n="timersMasterLabel">All Timers on Device</strong>
+                <span data-i18n="timersMasterHelper">Must be ON for scheduled tasks to run.</span>
+              </span>
+              <input id="timersMasterToggle" class="switch-input" type="checkbox" />
+            </label>
+
+            <div class="btn-row">
+              <button type="button" id="syncIstBtn" class="btn btn-secondary" style="flex: 1" data-i18n="btnSyncIST">
+                Sync IST (+5:30)
+              </button>
+              <button type="button" id="loadTimersBtn" class="btn btn-secondary" style="flex: 1" data-i18n="btnLoadTimers">
+                Read Timers
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="addTimerHeading">Set Schedule / Timer</h3>
+            </div>
+
+            <div id="timerFormError" class="form-error" hidden></div>
+            <div id="timerOfflineNote" class="warn-callout" hidden data-i18n="timersOfflineNote">
+              Device must be online to read or update hardware timers.
+            </div>
+
+            <form id="timerForm" novalidate>
+              <label class="toggle-row" for="timerPairModeInput">
+                <span class="toggle-copy">
+                  <strong data-i18n="labelPairMode">Set both ON &amp; OFF times together</strong>
+                  <span data-i18n="pairModeHelper">
+                    Automatically uses 2 free hardware timer slots (e.g. motor ON &amp; OFF).
+                  </span>
+                </span>
+                <input id="timerPairModeInput" class="switch-input" type="checkbox" checked />
+              </label>
+
+              <!-- Pair Mode: ON time + OFF time -->
+              <div id="timerPairFields" class="field">
+                <div class="time-grid">
+                  <div>
+                    <label class="field-label" for="timerOnTimeInput" data-i18n="labelOnTime">
+                      ON Time (Start)
+                    </label>
+                    <input id="timerOnTimeInput" class="time-input" type="time" value="06:00" />
+                  </div>
+                  <div>
+                    <label class="field-label" for="timerOffTimeInput" data-i18n="labelOffTime">
+                      OFF Time (Stop)
+                    </label>
+                    <input id="timerOffTimeInput" class="time-input" type="time" value="07:00" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Single Timer Mode -->
+              <div id="timerSingleFields" class="field" hidden>
+                <div class="time-grid" style="margin-bottom: 12px">
+                  <div>
+                    <label class="field-label" for="timerSlotSelect" data-i18n="labelTimerSlot">
+                      Timer Slot
+                    </label>
+                    <select id="timerSlotSelect" class="select-input"></select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="timerActionSelect" data-i18n="labelTimerAction">
+                      Action
+                    </label>
+                    <select id="timerActionSelect" class="select-input">
+                      <option value="1" data-i18n="actionOn">Turn ON</option>
+                      <option value="0" data-i18n="actionOff">Turn OFF</option>
+                      <option value="2" data-i18n="actionToggle">Toggle</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="field-label" for="timerSingleTimeInput" data-i18n="labelTimerTime">
+                  Time (24h)
+                </label>
+                <input id="timerSingleTimeInput" class="time-input" type="time" value="06:30" />
+              </div>
+
+              <div class="field">
+                <span class="field-label" data-i18n="labelDays">Repeat Days</span>
+                <div class="preset-row">
+                  <button type="button" class="preset-chip is-active" id="presetDailyBtn" data-i18n="presetDaily">
+                    Daily
+                  </button>
+                  <button type="button" class="preset-chip" id="presetWeekdaysBtn" data-i18n="presetWeekdays">
+                    Mon–Fri
+                  </button>
+                  <button type="button" class="preset-chip" id="presetOnceBtn" data-i18n="presetOnce">
+                    Once
+                  </button>
+                </div>
+                <div id="timerDaysGrid" class="days-grid" role="group" aria-label="Repeat Days"></div>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" id="saveTimerBtn" class="btn btn-primary" data-i18n="btnSaveTimer">
+                  Save Timer to Device
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="savedTimersHeading">Active Timers on Device</h3>
+              <span id="timerCountBadge" class="panel-badge">0</span>
+            </div>
+            <div id="savedTimersList" class="timer-list"></div>
+          </div>
+        </section>
+
+        <!-- WI-FI SCREEN (Remote MQTT Wi-Fi Scan & Update + Honest Offline Recovery) -->
+        <section id="screen-wifi" class="screen" aria-label="Module Wi-Fi">
+          <h2 class="screen-heading" data-i18n="wifiTitle">Module Wi-Fi</h2>
+          <p class="screen-subheading" data-i18n="wifiSubtitle">
+            Scan, check signal, and change Wi-Fi or hotspot directly over MQTT.
+          </p>
+
+          <!-- Current Wi-Fi Status -->
+          <div class="panel-card gold-accent">
+            <div class="field">
+              <label class="field-label" for="wifiDeviceSelect" data-i18n="selectDeviceLabel">
+                Select Device
+              </label>
+              <select id="wifiDeviceSelect" class="select-input"></select>
+            </div>
+
+            <div class="panel-title-row" style="margin-bottom: 10px">
+              <h3 class="panel-title" data-i18n="wifiCurrentHeading">Current Connection</h3>
+              <button type="button" id="refreshWifiBtn" class="icon-btn" data-i18n="btnRefreshWifi">
+                Refresh
+              </button>
+            </div>
+
+            <div class="status-grid" style="margin-bottom: 0">
+              <div class="mini-stat">
+                <span class="mini-stat-label" data-i18n="wifiSsidLabel">Connected Wi-Fi</span>
+                <span id="wifiCurrentSsidVal" class="mini-stat-value">—</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" data-i18n="wifiSignalLabel">Signal</span>
+                <span id="wifiCurrentSignalVal" class="mini-stat-value">—</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" data-i18n="wifiIpLabel">IP Address</span>
+                <span id="wifiCurrentIpVal" class="mini-stat-value">—</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label" data-i18n="wifiChannelLabel">Channel</span>
+                <span id="wifiCurrentChannelVal" class="mini-stat-value">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Remote Wi-Fi Scan -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="wifiScanHeading">Scan Nearby Wi-Fi</h3>
+            </div>
+            <p class="field-help" style="margin-top: -6px; margin-bottom: 12px" data-i18n="wifiScanHelper">
+              Tap any scanned network below to fill the SSID field. Works while module is online.
+            </p>
+            <div class="btn-row">
+              <button type="button" id="scanWifiBtn" class="btn btn-primary" data-i18n="btnScanWifi">
+                Scan Networks
+              </button>
+            </div>
+            <div id="wifiScanError" class="form-error" style="margin-top: 12px; margin-bottom: 0" hidden></div>
+            <div id="wifiScanList" class="wifi-list"></div>
+          </div>
+
+          <!-- Change Wi-Fi / Add Backup Hotspot -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="wifiConfigHeading">Change Wi-Fi / Add Hotspot</h3>
+            </div>
+
+            <form id="wifiConfigForm" novalidate autocomplete="off">
+              <div id="wifiFormError" class="form-error" hidden></div>
+
+              <div class="field">
+                <label class="field-label" for="wifiSlotSelect" data-i18n="wifiSlotLabel">
+                  Save To
+                </label>
+                <select id="wifiSlotSelect" class="select-input">
+                  <option value="2" data-i18n="wifiSlotBackup">Backup / Hotspot (SSId2 — Safe)</option>
+                  <option value="1" data-i18n="wifiSlotPrimary">Primary Home Wi-Fi (SSId1)</option>
+                </select>
+              </div>
+
+              <div id="wifiPrimaryWarnBox" class="warn-callout" hidden data-i18n="wifiPrimaryWarning">
+                Warning: Changing Primary Wi-Fi (SSId1) with a wrong password can disconnect your module. Adding your mobile hotspot as Backup (SSId2) is safer!
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="wifiSsidInput" data-i18n="labelWifiSsid">
+                  Wi-Fi Name (SSID)
+                </label>
+                <input
+                  id="wifiSsidInput"
+                  class="text-input"
+                  type="text"
+                  maxlength="32"
+                  autocomplete="off"
+                  data-i18n-placeholder="placeholderWifiSsid"
+                  placeholder="Enter Wi-Fi or Hotspot name"
+                />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="wifiPassInput" data-i18n="labelWifiPass">
+                  Wi-Fi Password
+                </label>
+                <div class="input-wrap">
+                  <input
+                    id="wifiPassInput"
+                    class="text-input has-suffix"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="new-password"
+                    data-i18n-placeholder="placeholderWifiPass"
+                    placeholder="Enter password (never stored on phone)"
+                  />
+                  <button type="button" id="toggleWifiPassBtn" class="input-suffix-btn" data-i18n="btnShow">
+                    Show
+                  </button>
+                </div>
+                <p class="field-help" data-i18n="wifiPassSecurity">
+                  Password is sent directly to your device over TLS MQTT and is never saved or logged.
+                </p>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" id="saveWifiBtn" class="btn btn-primary" data-i18n="btnSaveWifi">
+                  Apply Wi-Fi to Module
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Honest Offline Recovery Info (Hindi) -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="wifiOfflineGuideTitle">
+                अगर घर का Wi-Fi बंद है / डिवाइस ऑफ़लाइन है (जरूरी जानकारी)
+              </h3>
+            </div>
+            <p class="field-help" style="margin-top: -4px" data-i18n="wifiOfflineGuideP1"></p>
+            <ol class="guide-steps">
+              <li data-i18n="wifiOfflineGuideS1"></li>
+              <li data-i18n="wifiOfflineGuideS2"></li>
+              <li data-i18n="wifiOfflineGuideS3"></li>
+            </ol>
+          </div>
+        </section>
+
+        <!-- ADD / MANAGE DEVICES SCREEN -->
+        <section id="screen-devices" class="screen" aria-label="Manage Devices">
+          <h2 class="screen-heading" data-i18n="devicesTitle">Manage Devices</h2>
+          <p class="screen-subheading" data-i18n="devicesSubtitle">
+            Add, rename, protect, or remove Tasmota relays.
+          </p>
+
+          <div class="panel-card gold-accent">
+            <div class="panel-title-row">
+              <h3 id="deviceFormTitle" class="panel-title" data-i18n="addDeviceHeading">
+                Add New Device
+              </h3>
+            </div>
+
+            <form id="deviceForm" novalidate>
+              <input type="hidden" id="editingDeviceId" value="" />
+              <div id="deviceFormError" class="form-error" hidden></div>
+
+              <div class="field">
+                <label class="field-label" for="deviceNameInput" data-i18n="labelDeviceName">
+                  Device Name
+                </label>
+                <input
+                  id="deviceNameInput"
+                  class="text-input"
+                  type="text"
+                  maxlength="40"
+                  autocomplete="off"
+                  data-i18n-placeholder="placeholderDeviceName"
+                  placeholder="e.g., Water Pump, Relay 1"
+                />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="deviceTopicInput" data-i18n="labelDeviceTopic">
+                  Tasmota MQTT Topic
+                </label>
+                <input
+                  id="deviceTopicInput"
+                  class="text-input mono"
+                  type="text"
+                  maxlength="64"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  data-i18n-placeholder="placeholderDeviceTopic"
+                  placeholder="tasmota_1EF64A"
+                />
+                <p class="field-help" data-i18n="topicHelper">
+                  Full topic format: %prefix%/%topic%/ (do not use / + or #)
+                </p>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="deviceChannelInput" data-i18n="labelChannel">
+                  Relay Channel
+                </label>
+                <select id="deviceChannelInput" class="select-input">
+                  <option value="POWER">POWER (Single relay)</option>
+                  <option value="POWER1">POWER1 (Relay 1)</option>
+                  <option value="POWER2">POWER2 (Relay 2)</option>
+                  <option value="POWER3">POWER3 (Relay 3)</option>
+                  <option value="POWER4">POWER4 (Relay 4)</option>
+                </select>
+                <p class="field-help" data-i18n="channelHelper">
+                  Use POWER for single relay (tasmota_1EF64A). Choose POWER1–POWER4 for multi-relay boards.
+                </p>
+              </div>
+
+              <label class="toggle-row" for="deviceConfirmInput">
+                <span class="toggle-copy">
+                  <strong data-i18n="labelConfirmToggle">Confirm before switching</strong>
+                  <span data-i18n="confirmToggleHelper">
+                    Shows a confirmation dialog before turning ON or OFF.
+                  </span>
+                </span>
+                <input id="deviceConfirmInput" class="switch-input" type="checkbox" />
+              </label>
+
+              <div class="btn-row">
+                <button type="submit" id="deviceFormSubmit" class="btn btn-primary" data-i18n="btnAddDevice">
+                  Add Device
+                </button>
+                <button
+                  type="button"
+                  id="deviceFormCancel"
+                  class="btn btn-secondary"
+                  hidden
+                  data-i18n="btnCancelEdit"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              <!-- Hidden Delete Option (only visible while editing a device, collapsed inside details) -->
+              <details id="editDangerDetails" class="danger-details" hidden>
+                <summary data-i18n="adminDangerSummary">
+                  Advanced / Delete option (hidden for safety)
+                </summary>
+                <div class="danger-details-body">
+                  <p data-i18n="adminDeleteDeviceHint">
+                    Delete is hidden here so no user removes a relay by mistake.
+                  </p>
+                  <button
+                    type="button"
+                    id="editDeleteDeviceBtn"
+                    class="btn btn-danger"
+                    style="width: 100%"
+                    data-i18n="adminDeleteDeviceBtn"
+                  >
+                    Delete This Device
+                  </button>
+                </div>
+              </details>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="savedDevicesHeading">Your Devices</h3>
+              <span id="deviceCountBadge" class="panel-badge">1</span>
+            </div>
+            <div id="savedDevicesList" class="saved-list"></div>
+          </div>
+
+          <!-- Setup New Device Guide (Hindi) -->
+          <div class="panel-card gold-accent">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="setupGuideTitle">नया डिवाइस सेटअप गाइड (Tasmota)</h3>
+            </div>
+            <p class="field-help" style="margin-top: -6px; margin-bottom: 12px" data-i18n="setupGuideSubtitle">
+              ESP-01 या किसी भी नए Tasmota रिले के लिए तैयार कमांड बनाएँ।
+            </p>
+
+            <div class="field" style="margin-bottom: 8px">
+              <label class="field-label" for="setupTopicInput" data-i18n="setupGuideTopicLabel">
+                नए डिवाइस का Topic लिखें
+              </label>
+              <input
+                id="setupTopicInput"
+                class="text-input mono"
+                type="text"
+                maxlength="64"
+                value="tasmota_new_01"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="tasmota_new_01"
+              />
+            </div>
+
+            <pre id="setupCommandBox" class="code-box">Backlog MqttHost mqtt.flespi.io; MqttPort 1883; MqttUser YOUR_TOKEN; MqttPassword abc; Topic tasmota_new_01; SetOption3 1</pre>
+
+            <div class="btn-row">
+              <button type="button" id="copySetupCmdBtn" class="btn btn-primary" data-i18n="setupGuideCopyBtn">
+                कमांड कॉपी करें
+              </button>
+            </div>
+
+            <ol class="guide-steps">
+              <li data-i18n="setupGuideStep1">Tasmota वेब पेज खोलें → Configuration → Configure Module में जाएँ।</li>
+              <li data-i18n="setupGuideStep2">ESP-01 रिले (SRD-05VDC-SL-C) के लिए: Module Type Generic चुनें और GPIO0 = Relay 1 (21) सेट करके Save दबाएँ।</li>
+              <li data-i18n="setupGuideStep3">अब Tasmota का Console खोलें और नीचे दिया कमांड पेस्ट करें — YOUR_TOKEN की जगह अपना असली Flespi token लिखें और Enter दबाएँ।</li>
+              <li data-i18n="setupGuideStep4">रीस्टार्ट के बाद यही Topic ऊपर "Add New Device" में जोड़ें (Single relay के लिए Channel = POWER रखें)।</li>
+            </ol>
+
+            <p class="guide-note" data-i18n="setupGuideNote">
+              ध्यान दें: पहले से काम कर रहे tasmota_1EF64A को reflash करने की ज़रूरत नहीं है। यहाँ YOUR_TOKEN केवल placeholder है — आपका असली टोकन कभी दिखाया या कॉपी नहीं किया जाता।
+            </p>
+          </div>
+        </section>
+
+        <!-- SETTINGS SCREEN -->
+        <section id="screen-settings" class="screen" aria-label="Settings">
+          <h2 class="screen-heading" data-i18n="settingsTitle">Settings</h2>
+          <p class="screen-subheading" data-i18n="settingsSubtitle">
+            Broker token, appearance, and phone preferences.
+          </p>
+
+          <!-- Broker & Token Card -->
+          <div class="panel-card gold-accent">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="sectionBroker">Flespi MQTT Connection</h3>
+              <span id="tokenStatusBadge" class="panel-badge" data-i18n="tokenNotSetBadge">
+                Not configured
+              </span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="brokerUrlReadonly" data-i18n="brokerLabel">
+                Broker URL
+              </label>
+              <input
+                id="brokerUrlReadonly"
+                class="text-input mono"
+                type="text"
+                value="wss://mqtt.flespi.io:443"
+                readonly
+              />
+            </div>
+
+            <form id="tokenForm" novalidate autocomplete="off">
+              <div class="field">
+                <label class="field-label" for="flespiTokenInput" data-i18n="tokenLabel">
+                  Flespi Token
+                </label>
+                <div class="input-wrap">
+                  <input
+                    id="flespiTokenInput"
+                    class="text-input mono has-suffix"
+                    type="password"
+                    autocomplete="new-password"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    data-i18n-placeholder="tokenPlaceholder"
+                    placeholder="Paste your Flespi token here"
+                  />
+                  <button
+                    type="button"
+                    id="toggleTokenVisBtn"
+                    class="input-suffix-btn"
+                    data-i18n="btnShow"
+                  >
+                    Show
+                  </button>
+                </div>
+                <p class="field-help" data-i18n="tokenSecurityNote">
+                  Stored only in this browser’s localStorage, sent directly to Flespi over TLS, and never logged.
+                </p>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary" data-i18n="btnSaveConnect">
+                  Save &amp; Connect
+                </button>
+              </div>
+
+              <details id="tokenDangerDetails" class="danger-details" hidden>
+                <summary data-i18n="tokenDangerSummary">
+                  Advanced / Remove token (hidden for safety)
+                </summary>
+                <div class="danger-details-body">
+                  <p data-i18n="tokenDangerHint">
+                    Removing the token disconnects this phone from all relays.
+                  </p>
+                  <button
+                    type="button"
+                    id="removeTokenBtn"
+                    class="btn btn-danger"
+                    style="width: 100%"
+                    data-i18n="btnRemoveToken"
+                  >
+                    Remove token
+                  </button>
+                </div>
+              </details>
+            </form>
+          </div>
+
+          <!-- Appearance & Language Card -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="sectionAppearance">Appearance &amp; Language</h3>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="themeLabel">Theme</span>
+              <div class="segmented" role="group" aria-label="Theme">
+                <button type="button" class="seg-btn" id="themeLightBtn" data-i18n="themeLight">
+                  Light (Cream)
+                </button>
+                <button type="button" class="seg-btn" id="themeDarkBtn" data-i18n="themeDark">
+                  Dark (Forest)
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="languageLabel">Language</span>
+              <div class="segmented" role="group" aria-label="Language">
+                <button type="button" class="seg-btn" id="langEnBtn">English</button>
+                <button type="button" class="seg-btn" id="langHiBtn">हिन्दी</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Device Backup (Export / Import without token) -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="sectionBackup">Device Backup (No Token)</h3>
+            </div>
+            <p class="field-help" style="margin-top: -6px; margin-bottom: 12px" data-i18n="backupDesc">
+              Export or import your device list as JSON. Your Flespi token is never included.
+            </p>
+            <div class="btn-row">
+              <button type="button" id="exportDevicesBtn" class="btn btn-secondary" style="flex: 1" data-i18n="btnExportDevices">
+                Export Devices
+              </button>
+              <button type="button" id="importDevicesBtn" class="btn btn-secondary" style="flex: 1" data-i18n="btnImportDevices">
+                Import Devices
+              </button>
+              <input id="importDevicesInput" type="file" accept=".json,application/json" hidden />
+            </div>
+          </div>
+
+          <!-- Auto Diagnostics & Self-Repair Card -->
+          <div class="panel-card gold-accent">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="sectionDiagnostics">Auto Diagnostics &amp; Repair</h3>
+            </div>
+            <p class="field-help" style="margin-top: -6px; margin-bottom: 12px" data-i18n="diagDesc">
+              Checks storage, stuck switches, MQTT subscriptions, and old cache, then fixes safe issues automatically.
+            </p>
+            <div class="btn-row">
+              <button type="button" id="runAutoFixBtn" class="btn btn-primary" data-i18n="btnRunAutoFix">
+                Run Auto-Fix
+              </button>
+            </div>
+            <div id="diagList" class="diag-list"></div>
+          </div>
+
+          <!-- Diagnostics & Safety Card -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="sectionPhoneId">Connection Info</h3>
+            </div>
+            <div class="info-row">
+              <span class="info-key" data-i18n="statusLabel">Status</span>
+              <span id="settingsConnVal" class="info-val">—</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key" data-i18n="clientIdLabel">Client ID</span>
+              <span id="settingsClientIdVal" class="info-val">—</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key" data-i18n="multiUserLabel">Multi-User Mode</span>
+              <span class="info-val" data-i18n="multiUserValue">Active · Unique ID per phone</span>
+            </div>
+            <div class="info-row">
+              <span class="info-key" data-i18n="queuePolicyLabel">Command Safety</span>
+              <span class="info-val" data-i18n="queuePolicyValue">
+                No retain · No queue on reconnect
+              </span>
+            </div>
+            <div class="info-row">
+              <span class="info-key" data-i18n="appVersionLabel">App Version</span>
+              <span id="settingsVersionVal" class="info-val">v1.3.0</span>
+            </div>
+          </div>
+
+          <!-- Install PWA Card -->
+          <div class="panel-card">
+            <div class="panel-title-row">
+              <h3 class="panel-title" data-i18n="installHintTitle">Install as App</h3>
+            </div>
+            <p class="field-help" style="margin-top: 0" data-i18n="installHintDesc">
+              Android: Menu ⋮ → Install app. iPhone: Share ↑ → Add to Home Screen.
+            </p>
+            <div class="btn-row" style="margin-top: 12px" id="installBtnWrap" hidden>
+              <button type="button" id="installPwaBtn" class="btn btn-primary" data-i18n="btnInstallNow">
+                Install App
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <div class="bottom-nav-inner">
+          <button type="button" class="nav-btn is-active" data-nav="home" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z" />
+            </svg>
+            <span data-i18n="navHome">Home</span>
+          </button>
+
+          <button type="button" class="nav-btn" data-nav="timers">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2.5 2.5" />
+              <path d="M9 2h6" />
+              <path d="M12 2v3" />
+            </svg>
+            <span data-i18n="navTimers">Timers</span>
+          </button>
+
+          <button type="button" class="nav-btn" data-nav="wifi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+              <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+              <circle cx="12" cy="20" r="1" fill="currentColor" />
+            </svg>
+            <span data-i18n="navWifi">Wi-Fi</span>
+          </button>
+
+          <button type="button" class="nav-btn" data-nav="devices">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="7" height="7" rx="1.8" />
+              <rect x="13" y="4" width="7" height="7" rx="1.8" />
+              <rect x="4" y="13" width="7" height="7" rx="1.8" />
+              <path d="M16.5 13.5v6M13.5 16.5h6" />
+            </svg>
+            <span data-i18n="navDevices">Devices</span>
+          </button>
+
+          <button type="button" class="nav-btn" data-nav="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span data-i18n="navSettings">Settings</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Reusable Confirmation Modal -->
+    <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-card">
+        <h3 id="confirmModalTitle" class="modal-title"></h3>
+        <p id="confirmModalDesc" class="modal-desc"></p>
+        <div class="btn-row">
+          <button type="button" id="confirmModalCancel" class="btn btn-secondary" style="flex: 1">
+            Cancel
+          </button>
+          <button type="button" id="confirmModalOk" class="btn btn-primary" style="flex: 1">
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Pinned mqtt.js (browser UMD build, no build step) -->
+    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js" defer></script>
+    <script src="./i18n.js" defer></script>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

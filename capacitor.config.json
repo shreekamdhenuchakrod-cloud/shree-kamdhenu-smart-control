@@ -1,0 +1,12 @@
+{
+  "appId": "com.shreekamdhenu.smartcontrol",
+  "appName": "Shree Kamdhenu",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0b251d",
+    "allowMixedContent": true
+  }
+}

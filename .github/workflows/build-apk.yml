@@ -1,0 +1,109 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare web bundle (www/)
+        run: npm run prepare:www
+
+      - name: Add Android platform & sync
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply Shree Kamdhenu launcher icon
+        run: |
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          src = Image.open('icons/icon-512.png').convert('RGBA')
+          sizes = {
+              'mipmap-mdpi': 48,
+              'mipmap-hdpi': 72,
+              'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144,
+              'mipmap-xxxhdpi': 192,
+          }
+          for folder, sz in sizes.items():
+              target = os.path.join('android/app/src/main/res', folder)
+              os.makedirs(target, exist_ok=True)
+              resized = src.resize((sz, sz), Image.LANCZOS)
+              resized.save(os.path.join(target, 'ic_launcher.png'))
+              resized.save(os.path.join(target, 'ic_launcher_round.png'))
+              resized.save(os.path.join(target, 'ic_launcher_foreground.png'))
+          PY
+
+      - name: Ensure Android network permissions
+        run: |
+          python3 - <<'PY'
+          path = 'android/app/src/main/AndroidManifest.xml'
+          txt = open(path, 'r', encoding='utf-8').read()
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />',
+          ]
+          missing = [p for p in perms if p not in txt]
+          if missing:
+              txt = txt.replace('<application', '\n    '.join(missing) + '\n\n    <application', 1)
+              open(path, 'w', encoding='utf-8').write(txt)
+          PY
+
+      - name: Build Debug APK with Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Copy APK artifact
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Shree-Kamdhenu-Smart-Control.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shree-Kamdhenu-Smart-Control-APK
+          path: Shree-Kamdhenu-Smart-Control.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.3.0
+          name: Shree Kamdhenu Smart Control v1.3.0
+          body: |
+            Installable Android APK for Shree Kamdhenu Smart Control (Tasmota + Flespi MQTT).
+            - Full standalone APK (not a Chrome shortcut)
+            - Hardware Timers (Timer1–Timer16), IST sync
+            - Remote Wi-Fi Scan & SSId1/SSId2 update
+            - Hidden Delete option (inside Edit -> Advanced / Danger Zone)
+            - Auto Diagnostics & Self-Repair (Settings)
+            - Multi-user safe (unique Client ID per phone)
+          files: Shree-Kamdhenu-Smart-Control.apk
+          draft: false
+          prerelease: false
