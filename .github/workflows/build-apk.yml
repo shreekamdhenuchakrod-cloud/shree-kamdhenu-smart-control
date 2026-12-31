@@ -39,10 +39,12 @@ jobs:
 
       - name: Apply Shree Kamdhenu launcher icon
         run: |
+          python3 -m pip install --break-system-packages pillow --quiet 2>/dev/null || pip3 install pillow --quiet
           python3 - <<'PY'
           import os
           from PIL import Image
           src = Image.open('icons/icon-512.png').convert('RGBA')
+          fg_src = Image.open('icons/icon-maskable-512.png').convert('RGBA')
           sizes = {
               'mipmap-mdpi': 48,
               'mipmap-hdpi': 72,
@@ -56,7 +58,15 @@ jobs:
               resized = src.resize((sz, sz), Image.LANCZOS)
               resized.save(os.path.join(target, 'ic_launcher.png'))
               resized.save(os.path.join(target, 'ic_launcher_round.png'))
-              resized.save(os.path.join(target, 'ic_launcher_foreground.png'))
+              fg = fg_src.resize((int(sz * 2.25), int(sz * 2.25)), Image.LANCZOS)
+              fg.save(os.path.join(target, 'ic_launcher_foreground.png'))
+          # Match adaptive icon background to deep forest green (#0b251d)
+          bg_path = 'android/app/src/main/res/values/ic_launcher_background.xml'
+          if os.path.exists(bg_path):
+              txt = open(bg_path, 'r', encoding='utf-8').read()
+              import re
+              txt = re.sub(r'#([0-9a-fA-F]{6,8})', '#0b251d', txt)
+              open(bg_path, 'w', encoding='utf-8').write(txt)
           PY
 
       - name: Ensure Android network permissions
