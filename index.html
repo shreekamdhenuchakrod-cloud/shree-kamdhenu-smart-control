@@ -234,7 +234,18 @@
           <div class="panel-card">
             <div class="panel-title-row">
               <h3 class="panel-title" data-i18n="savedTimersHeading">Active Timers on Device</h3>
-              <span id="timerCountBadge" class="panel-badge">0</span>
+              <div style="display: flex; align-items: center; gap: 6px">
+                <button
+                  type="button"
+                  id="clearAllTimersBtn"
+                  class="chip-btn danger"
+                  hidden
+                  data-i18n="btnClearAllTimers"
+                >
+                  Clear All
+                </button>
+                <span id="timerCountBadge" class="panel-badge">0</span>
+              </div>
             </div>
             <div id="savedTimersList" class="timer-list"></div>
           </div>
@@ -797,7 +808,7 @@
             </div>
             <div class="info-row">
               <span class="info-key" data-i18n="appVersionLabel">App Version</span>
-              <span id="settingsVersionVal" class="info-val">v1.4.0</span>
+              <span id="settingsVersionVal" class="info-val">v1.4.1</span>
             </div>
           </div>
 

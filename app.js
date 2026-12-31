@@ -13,7 +13,7 @@
 
   var BROKER_URL = 'wss://mqtt.flespi.io:443';
   var PUBLIC_APP_URL = 'https://shreekamdhenuchakrod-cloud.github.io/shree-kamdhenu-smart-control/';
-  var APP_VERSION = '1.4.0';
+  var APP_VERSION = '1.4.1';
   var COMMAND_TIMEOUT_MS = 5000;
   var WIFI_SCAN_TIMEOUT_MS = 18000;
   var VALID_CHANNELS = ['POWER', 'POWER1', 'POWER2', 'POWER3', 'POWER4'];
@@ -2319,13 +2319,19 @@
       errEl.hidden = false;
     }
 
-    // List configured timers (1..16)
+    // List configured timers (1..16) — permanently cleared slots (00:00 + 0000000 days + Enable 0) stay hidden
     var configured = [];
     for (var slot = 1; slot <= 16; slot++) {
       var tm = rt.timers[slot];
-      if (tm && (Number(tm.Enable) === 1 || (tm.Time && tm.Time !== '00:00'))) {
+      if (isTimerConfigured(tm)) {
         configured.push({ slot: slot, data: tm });
       }
+    }
+
+    var clearAllBtn = document.getElementById('clearAllTimersBtn');
+    if (clearAllBtn) {
+      clearAllBtn.hidden = configured.length === 0;
+      clearAllBtn.disabled = !online;
     }
 
     countBadge.textContent = String(configured.length);
@@ -2400,11 +2406,19 @@
       clearBtn.disabled = !online;
       clearBtn.textContent = t('btnDeleteTimer');
       clearBtn.addEventListener('click', function () {
-        armTimerPending(rt, 1);
-        publishSafe(cmndTopic(dev.topic, 'Timer' + entry.slot), JSON.stringify({ Enable: 0 }));
-        delete rt.timers[entry.slot];
-        renderTimersScreen();
-        showToast(t('toastTimerDeleted'));
+        if (!isDeviceControllable(rt).ok) return;
+        openConfirmModal({
+          title: t('confirmDeleteTimerTitle', { slot: entry.slot, time: tm.Time || '--:--' }),
+          desc: t('confirmDeleteTimerDesc'),
+          okLabel: t('btnDeleteTimer'),
+          danger: true,
+          onConfirm: function () {
+            if (!isDeviceControllable(rt).ok) return;
+            permanentlyDeleteTimer(dev, rt, entry.slot);
+            renderTimersScreen();
+            showToast(t('toastTimerDeleted'));
+          },
+        });
       });
 
       controls.appendChild(toggle);
@@ -2414,6 +2428,86 @@
       row.appendChild(main);
       row.appendChild(controls);
       listEl.appendChild(row);
+    });
+  }
+
+  function isTimerConfigured(tm) {
+    if (!tm || typeof tm !== 'object') return false;
+    if (Number(tm.Enable) === 1) return true;
+    var hasTime = Boolean(tm.Time && tm.Time !== '00:00');
+    var hasDays = Boolean(tm.Days && String(tm.Days) !== '0000000');
+    return hasTime && hasDays;
+  }
+
+  function buildResetTimerPayload(output) {
+    return JSON.stringify({
+      Enable: 0,
+      Mode: 0,
+      Time: '00:00',
+      Window: 0,
+      Days: '0000000',
+      Repeat: 0,
+      Output: output || 1,
+      Action: 0,
+    });
+  }
+
+  function permanentlyDeleteTimer(dev, rt, slot) {
+    var output = channelToOutputNumber(dev.channel);
+    armTimerPending(rt, 1);
+    publishSafe(cmndTopic(dev.topic, 'Timer' + slot), buildResetTimerPayload(output));
+    // Also mark locally wiped immediately so stale pre-echo reads never restore it
+    rt.timers[slot] = {
+      Enable: 0,
+      Mode: 0,
+      Time: '00:00',
+      Window: 0,
+      Days: '0000000',
+      Repeat: 0,
+      Output: output,
+      Action: 0,
+    };
+  }
+
+  function clearAllTimersForSelectedDevice() {
+    var dev = getDeviceById(state.selectedTimerDeviceId);
+    if (!dev) return;
+    var rt = ensureRuntime(dev);
+    if (!isDeviceControllable(rt).ok) return;
+
+    var slots = [];
+    for (var s = 1; s <= 16; s++) {
+      if (isTimerConfigured(rt.timers[s])) slots.push(s);
+    }
+    if (slots.length === 0) return;
+
+    openConfirmModal({
+      title: t('confirmClearAllTimersTitle', { count: slots.length }),
+      desc: t('confirmClearAllTimersDesc'),
+      okLabel: t('btnClearAllTimers'),
+      danger: true,
+      onConfirm: function () {
+        if (!isDeviceControllable(rt).ok) return;
+        var output = channelToOutputNumber(dev.channel);
+        armTimerPending(rt, slots.length);
+        slots.forEach(function (slot, idx) {
+          window.setTimeout(function () {
+            publishSafe(cmndTopic(dev.topic, 'Timer' + slot), buildResetTimerPayload(output));
+          }, idx * 140);
+          rt.timers[slot] = {
+            Enable: 0,
+            Mode: 0,
+            Time: '00:00',
+            Window: 0,
+            Days: '0000000',
+            Repeat: 0,
+            Output: output,
+            Action: 0,
+          };
+        });
+        renderTimersScreen();
+        showToast(t('toastAllTimersCleared'));
+      },
     });
   }
 
@@ -2740,6 +2834,7 @@
       var dev = getDeviceById(state.selectedTimerDeviceId);
       if (dev && isDeviceControllable(ensureRuntime(dev)).ok) readAllTimersForDevice(dev);
     });
+    document.getElementById('clearAllTimersBtn').addEventListener('click', clearAllTimersForSelectedDevice);
     document.getElementById('timerPairModeInput').addEventListener('change', syncTimerModeFields);
     document.getElementById('presetDailyBtn').addEventListener('click', function () {
       state.timerDays = ['1', '1', '1', '1', '1', '1', '1'];

@@ -1,7 +1,7 @@
 /* Shree Kamdhenu Smart Control — Versioned Service Worker */
 'use strict';
 
-var APP_VERSION = '1.4.0';
+var APP_VERSION = '1.4.1';
 var CACHE_VERSION = 'kamdhenu-v' + APP_VERSION;
 
 var APP_SHELL_FILES = [

@@ -104,16 +104,15 @@ jobs:
       - name: Publish APK to GitHub Release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0
-          name: Shree Kamdhenu Smart Control v1.4.0
+          tag_name: v1.4.1
+          name: Shree Kamdhenu Smart Control v1.4.1
           body: |
-            Installable Android APK for Shree Kamdhenu Smart Control v1.4.0.
-            - Side-by-side compact 2-column switch grid on mobile (no scrolling for Switch 1 & 2!)
-            - Fixed false "Wrong token" error caused by network connack timeouts + auto-resume on unlock
-            - 1-Tap Share Setup Link, Code & real QR Code (optional restricted token include)
-            - Hardware Timers (Timer1–Timer16), IST sync
-            - Remote Wi-Fi Scan & SSId1/SSId2 update
-            - Hidden Delete option + Auto Diagnostics & Self-Repair
+            Installable Android APK for Shree Kamdhenu Smart Control v1.4.1.
+            - Fixed timer permanent delete: now sends full reset payload (Enable:0, Time:"00:00", Days:"0000000", Repeat:0) so deleted timers NEVER come back!
+            - Added Clear All Timers button with confirmation modal
+            - Side-by-side compact 2-column switch grid on mobile
+            - Fixed false "Wrong token" error on connack timeouts
+            - 1-Tap Share Setup Link, Code & real QR Code
           files: Shree-Kamdhenu-Smart-Control.apk
           draft: false
           prerelease: false
